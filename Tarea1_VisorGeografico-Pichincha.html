@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Visor Geográfico – Pichincha | GeoServer</title>
+
+  <!-- OpenLayers y Proj4 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@10.6.1/ol.css">
+  <script src="https://cdn.jsdelivr.net/npm/proj4@2.12.1/dist/proj4.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/ol@10.6.1/dist/ol.js"></script>
+
+  <style>
+    :root {
+      --navy: #15324b;
+      --blue: #176b87;
+      --blue-light: #eaf4f7;
+      --green: #4d8064;
+      --ink: #243746;
+      --muted: #647786;
+      --line: #dce5ea;
+      --bg: #f3f6f8;
+      --white: #fff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font-family: Arial, Helvetica, sans-serif; line-height: 1.5;
+    }
+    header {
+      color: white; padding: 30px max(22px, calc((100% - 1180px)/2));
+      background: linear-gradient(115deg, #15324b, #176b87);
+    }
+    header .eyebrow { text-transform: uppercase; letter-spacing: 1.6px; font-size: 12px; opacity: .8; }
+    header h1 { margin: 7px 0; font-size: clamp(25px, 4vw, 36px); }
+    header p { margin: 0; max-width: 760px; color: #e3eef3; }
+    main { max-width: 1180px; margin: 26px auto; padding: 0 18px 38px; }
+    .section {
+      background: var(--white); border: 1px solid var(--line); border-radius: 13px;
+      padding: 22px; margin-bottom: 20px; box-shadow: 0 4px 16px rgba(24,48,66,.045);
+    }
+    h2 { margin: 0 0 6px; color: var(--navy); font-size: 21px; }
+    .intro { margin: 0 0 17px; color: var(--muted); font-size: 14px; }
+    #map {
+      height: 570px; width: 100%; border: 1px solid var(--line);
+      border-radius: 9px; overflow: hidden; background: #ffffff;
+    }
+    .map-tools { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 14px 0 0; }
+    .layer-list { display: flex; gap: 14px 22px; flex-wrap: wrap; font-size: 14px; }
+    .layer-list label { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; }
+    input[type="checkbox"] { accent-color: var(--blue); }
+    .status { color: var(--muted); font-size: 12px; margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .btn-small {
+      background: var(--blue-light); color: var(--navy); border: 1px solid var(--line);
+      padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; min-height: auto;
+    }
+    .btn-small:hover { background: #d6e9ef; }
+    .downloads { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .download-card {
+      border: 1px solid var(--line); border-radius: 10px; padding: 15px;
+      display: flex; flex-direction: column; gap: 8px; background: #fff;
+    }
+    .download-card strong { color: var(--navy); }
+    .download-card p { margin: 0; color: var(--muted); font-size: 13px; min-height: 38px; }
+    a.button, button.primary-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      background: var(--blue); color: white; text-decoration: none; border: 0;
+      border-radius: 7px; padding: 10px 13px; font-weight: 600; font-size: 14px;
+      cursor: pointer; min-height: 40px;
+    }
+    a.button:hover, button.primary-btn:hover { background: #10556d; }
+    .secondary { background: var(--green) !important; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; max-width: 560px; }
+    .field label { display: block; font-weight: 600; color: var(--navy); font-size: 14px; margin-bottom: 6px; }
+    .field input {
+      width: 100%; border: 1px solid #bdcbd3; border-radius: 7px;
+      padding: 11px 12px; font-size: 15px; color: var(--ink);
+    }
+    .field small { color: var(--muted); display: block; margin-top: 4px; }
+    .actions { margin-top: 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .notice {
+      margin-top: 14px; padding: 12px 14px; background: var(--blue-light);
+      border-left: 4px solid var(--blue); border-radius: 5px; color: #365565; font-size: 13px;
+    }
+    #message { font-size: 13px; color: var(--muted); }
+    footer { text-align: center; color: var(--muted); font-size: 12px; padding: 5px 15px 28px; }
+    @media (max-width: 600px) {
+      #map { height: 440px; }
+      .section { padding: 16px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .status { margin-left: 0; width: 100%; justify-content: space-between; }
+    }
+  </style>
+</head>
+
+<body>
+<header>
+  <div class="eyebrow">Infraestructura de Datos Espaciales · GeoServer</div>
+  <h1>Visor geográfico de la provincia de Pichincha</h1>
+  <p>Visualización de información geográfica mediante servicios OGC y descarga de capas vectoriales y del Modelo Digital del Terreno.</p>
+</header>
+
+<main>
+  <section class="section">
+    <h2>1. Visualizador cartográfico WMS</h2>
+    <p class="intro">Capas vectoriales de Pichincha publicadas en GeoServer y consultadas mediante la operación WMS GetMap. Active o desactive las capas para controlar su visualización.</p>
+    <div id="map" aria-label="Mapa interactivo de Pichincha"></div>
+    <div class="map-tools">
+      <div class="layer-list">
+        <label><input type="checkbox" id="cantones" checked> Cantones de Pichincha</label>
+        <label><input type="checkbox" id="vias" checked> Vías de Pichincha</label>
+        <label><input type="checkbox" id="poblados" checked> Poblados de Pichincha</label>
+        <label><input type="checkbox" id="grupo"> Agrupación de capas AD</label>
+      </div>
+      <div class="status">
+        <span>CRS: <strong>EPSG:32717</strong></span>
+        <button type="button" id="resetView" class="btn-small">Centrar Pichincha</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>2. Descarga de información vectorial</h2>
+    <p class="intro">Descargue las capas publicadas en GeoServer mediante WFS GetFeature, en formato comprimido Shapefile (SHAPE-ZIP).</p>
+    <div class="downloads">
+      <article class="download-card">
+        <strong>Cantones_Pichincha</strong>
+        <p>Capa vectorial de polígonos. Workspace: davila_tarea.</p>
+        <a class="button" href="https://geoserver.idesinde.com:8443/geoserver/davila_tarea/ows?service=WFS&amp;version=1.0.0&amp;request=GetFeature&amp;typeName=davila_tarea%3ACantones_Pichincha&amp;outputFormat=SHAPE-ZIP&amp;srsName=EPSG%3A32717" target="_blank" rel="noopener">Descargar Shapefile</a>
+      </article>
+      <article class="download-card">
+        <strong>Poblados_Pichincha</strong>
+        <p>Capa vectorial de puntos. Workspace: davila_tarea.</p>
+        <a class="button" href="https://geoserver.idesinde.com:8443/geoserver/davila_tarea/ows?service=WFS&amp;version=1.0.0&amp;request=GetFeature&amp;typeName=davila_tarea%3APoblados_Pichincha&amp;outputFormat=SHAPE-ZIP&amp;srsName=EPSG%3A32717" target="_blank" rel="noopener">Descargar Shapefile</a>
+      </article>
+      <article class="download-card">
+        <strong>Vias_Pichincha</strong>
+        <p>Capa vectorial de líneas. Workspace: davila_tarea.</p>
+        <a class="button" href="https://geoserver.idesinde.com:8443/geoserver/davila_tarea/ows?service=WFS&amp;version=1.0.0&amp;request=GetFeature&amp;typeName=davila_tarea%3AVias_Pichincha&amp;outputFormat=SHAPE-ZIP&amp;srsName=EPSG%3A32717" target="_blank" rel="noopener">Descargar Shapefile</a>
+      </article>
+      <article class="download-card">
+        <strong>Paquete completo de capas</strong>
+        <p>Descarga conjunta de los tres Shapefile anteriores, agrupados en un ZIP.</p>
+        <a class="button secondary" href="https://geoserver.idesinde.com:8443/geoserver/davila_tarea/ows?service=WFS&amp;version=1.0.0&amp;request=GetFeature&amp;typeName=davila_tarea%3ACantones_Pichincha%2Cdavila_tarea%3APoblados_Pichincha%2Cdavila_tarea%3AVias_Pichincha&amp;outputFormat=SHAPE-ZIP&amp;srsName=EPSG%3A32717" target="_blank" rel="noopener">Descargar paquete conjunto</a>
+      </article>
+    </div>
+    <div class="notice">Nota: “Agrupación de capas AD” es un grupo de publicación WMS, no una entidad vectorial independiente. Por ello, la descarga Shapefile corresponde a las tres capas vectoriales que integran el proyecto; el cuarto enlace ofrece el paquete conjunto.</div>
+  </section>
+
+  <section class="section">
+    <h2>3. Descarga del Modelo Digital del Terreno (MDT)</h2>
+    <p class="intro">Solicite la cobertura raster publicada en el espacio de trabajo <strong>sinde</strong> mediante WCS GetCoverage.</p>
+    <div class="form-grid">
+      <div class="field">
+        <label for="resx">Resolución X (metros)</label>
+        <input id="resx" type="number" min="0.01" step="any" value="5" placeholder="Ej. 5">
+        <small>Tamaño de píxel en dirección X.</small>
+      </div>
+      <div class="field">
+        <label for="resy">Resolución Y (metros)</label>
+        <input id="resy" type="number" min="0.01" step="any" value="5" placeholder="Ej. 5">
+        <small>Tamaño de píxel en dirección Y.</small>
+      </div>
+    </div>
+    <div class="notice">
+      Cobertura: <strong>sinde:OIII-A2d-A1</strong> · CRS: <strong>EPSG:32717</strong> · Formato de salida: <strong>GeoTIFF</strong> · Método solicitado: <strong>bicubic (convolución cúbica)</strong>.
+      <br>La solicitud WCS debe utilizar la extensión real de la cobertura y los parámetros de salida que anuncie el servidor. Primero consulte la descripción de la cobertura para verificar esos valores.
+    </div>
+    <div class="actions">
+      <a class="button" href="https://geoserver.idesinde.com:8443/geoserver/sinde/wcs?service=WCS&amp;version=1.0.0&amp;request=DescribeCoverage&amp;coverage=OIII-A2d-A1" target="_blank" rel="noopener">Consultar DescribeCoverage del MDT</a>
+      <button type="button" id="downloadMdt" class="primary-btn">Descargar MDT en GeoTIFF</button>
+      <span id="message" role="status" aria-live="polite"></span>
+    </div>
+    <div class="notice">
+      <strong>Extensión de descarga:</strong> se utilizará el encuadre nativo del MDT (BBOX) indicado para EPSG:32717. La solicitud usa WCS 1.0.0, formato GeoTIFF y el parámetro de interpolación bicubic. El servidor debe tener habilitado ese método para esta cobertura.
+    </div>
+  </section>
+</main>
+
+<footer>
+  Visor desarrollado con HTML, CSS, JavaScript y OpenLayers · Servicios OGC de GeoServer · EPSG:32717
+</footer>
+
+<script>
+  // URL base y nombres publicados en GeoServer
+  const GEOSERVER = 'https://geoserver.idesinde.com:8443/geoserver';
+  const WORKSPACE = 'davila_tarea';
+  const layerNames = {
+    cantones: 'davila_tarea:Cantones_Pichincha',
+    poblados: 'davila_tarea:Poblados_Pichincha',
+    vias: 'davila_tarea:Vias_Pichincha',
+    grupo: 'davila_tarea:davilamapa_tarea'
+  };
+
+  // Definición del sistema de referencia UTM WGS84 zona 17 Sur (EPSG:32717)
+  proj4.defs('EPSG:32717', '+proj=utm +zone=17 +south +datum=WGS84 +units=m +no_defs +type=crs');
+  ol.proj.proj4.register(proj4);
+  const projection = ol.proj.get('EPSG:32717');
+  projection.setExtent([166021.44, 0, 833978.56, 10000000]);
+
+  // Creación de capas WMS exclusivamente desde GeoServer (sin mapa base externo)
+  // Se omite crossOrigin para evitar bloqueos CORS del navegador cuando el servidor no envía cabeceras Access-Control-Allow-Origin
+  function makeWmsLayer(name, visible, opacity) {
+    return new ol.layer.Image({
+      visible: visible,
+      opacity: opacity,
+      source: new ol.source.ImageWMS({
+        url: GEOSERVER + '/' + WORKSPACE + '/wms',
+        params: {
+          'LAYERS': name,
+          'VERSION': '1.1.1',
+          'SRS': 'EPSG:32717',
+          'FORMAT': 'image/png',
+          'TRANSPARENT': true
+        },
+        serverType: 'geoserver',
+        ratio: 1
+      })
+    });
+  }
+
+  const cantonesLayer = makeWmsLayer(layerNames.cantones, true, 0.85);
+  const viasLayer = makeWmsLayer(layerNames.vias, true, 0.95);
+  const pobladosLayer = makeWmsLayer(layerNames.poblados, true, 1.0);
+  const groupLayer = makeWmsLayer(layerNames.grupo, false, 0.85);
+
+  // Encuadre aproximado de la provincia de Pichincha en EPSG:32717 (metros)
+  const pichinchaExtent = [680000, 9915000, 855000, 10035000];
+
+  const map = new ol.Map({
+    target: 'map',
+    layers: [cantonesLayer, viasLayer, pobladosLayer, groupLayer],
+    view: new ol.View({
+      projection: projection,
+      center: [767500, 9975000],
+      zoom: 9,
+      minZoom: 5,
+      maxZoom: 19
+    })
+  });
+
+  // Ajustar vista inicial al encuadre de Pichincha
+  map.getView().fit(pichinchaExtent, { padding: [20, 20, 20, 20] });
+
+  // Botón para regresar al encuadre de Pichincha
+  document.getElementById('resetView').addEventListener('click', () => {
+    map.getView().fit(pichinchaExtent, { duration: 400, padding: [20, 20, 20, 20] });
+  });
+
+  // Controles de visibilidad de capas
+  document.getElementById('cantones').addEventListener('change', e => cantonesLayer.setVisible(e.target.checked));
+  document.getElementById('vias').addEventListener('change', e => viasLayer.setVisible(e.target.checked));
+  document.getElementById('poblados').addEventListener('change', e => pobladosLayer.setVisible(e.target.checked));
+  document.getElementById('grupo').addEventListener('change', e => groupLayer.setVisible(e.target.checked));
+
+  // WCS 1.0.0 GetCoverage: recorta al encuadre nativo y solicita la resolución indicada
+  document.getElementById('downloadMdt').addEventListener('click', function() {
+    const resx = Number(document.getElementById('resx').value);
+    const resy = Number(document.getElementById('resy').value);
+    const message = document.getElementById('message');
+
+    if (!Number.isFinite(resx) || !Number.isFinite(resy) || resx <= 0 || resy <= 0) {
+      message.textContent = 'Ingrese valores de resolución X e Y mayores que cero.';
+      return;
+    }
+
+    const params = new URLSearchParams({
+      service: 'WCS',
+      version: '1.0.0',
+      request: 'GetCoverage',
+      coverage: 'sinde:OIII-A2d-A1',
+      crs: 'EPSG:32717',
+      response_crs: 'EPSG:32717',
+      bbox: '875769.0515514062,9988465.292274594,878092.7003451278,9990773.930417193',
+      resx: String(resx),
+      resy: String(resy),
+      format: 'GeoTIFF',
+      interpolation: 'bicubic'
+    });
+
+    const requestUrl = GEOSERVER + '/sinde/wcs?' + params.toString();
+    message.textContent = 'Solicitud WCS preparada con BBOX nativo, GeoTIFF y bicubic.';
+    window.open(requestUrl, '_blank', 'noopener');
+  });
+</script>
+</body>
+</html>
